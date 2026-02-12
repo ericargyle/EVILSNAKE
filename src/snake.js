@@ -287,47 +287,32 @@ export function mountEvilSnake(app) {
     const wrapped = (nx !== rawx) || (ny !== rawy)
 
     if (wrapped) {
-      // When wrapping, clear all existing drawn circles and rebuild body.
+      // When wrapping, clear all existing drawn circles only at the moment of wrap
+      // and rebuild the snake body behind the new head.
       rebuildSnakeAt(nx, ny)
     } else {
       // normal motion: add a new head point
       const last = snake.points[0]
       const dd = Math.hypot(nx - last.x, ny - last.y)
-
       snake.points.unshift({ x: nx, y: ny })
 
       // keep the path reasonably sampled
       acc += dd
-      if (acc < segmentSpacing) {
-        // still keep it (helps smooth), but we can coalesce slightly by trimming a bit later
-      } else {
-        acc = 0
-      }
+      if (acc >= segmentSpacing) acc = 0
 
       // maintain length by trimming tail based on targetLength
-      // Use points count as a proxy for length.
       const maxPoints = Math.max(10, Math.floor(snake.targetLength * 2))
       while (snake.points.length > maxPoints) snake.points.pop()
     }
 
-    // keep the path reasonably sampled
-    acc += dd
-    if (acc < segmentSpacing) {
-      // still keep it (helps smooth), but we can coalesce slightly by trimming a bit later
-    } else {
-      acc = 0
-    }
-
-    // maintain length by trimming tail based on targetLength
-    // Use points count as a proxy for length.
-    const maxPoints = Math.max(10, Math.floor(snake.targetLength * 2))
-    while (snake.points.length > maxPoints) snake.points.pop()
+    const hx = snake.points[0].x
+    const hy = snake.points[0].y
 
     // collisions with melons
-    if (goodMelon && dist2(nx, ny, goodMelon.x, goodMelon.y) < (headRadius + goodMelon.r) ** 2) {
+    if (goodMelon && dist2(hx, hy, goodMelon.x, goodMelon.y) < (headRadius + goodMelon.r) ** 2) {
       eatMelon('good')
     }
-    if (evilMelon && dist2(nx, ny, evilMelon.x, evilMelon.y) < (headRadius + evilMelon.r) ** 2) {
+    if (evilMelon && dist2(hx, hy, evilMelon.x, evilMelon.y) < (headRadius + evilMelon.r) ** 2) {
       eatMelon('evil')
     }
 
@@ -336,7 +321,7 @@ export function mountEvilSnake(app) {
     let hitSelf = false
     for (let i = minIndex; i < snake.points.length; i++) {
       const pt = snake.points[i]
-      if (dist2(nx, ny, pt.x, pt.y) < (bodyRadius + headRadius - 2) ** 2) {
+      if (dist2(hx, hy, pt.x, pt.y) < (bodyRadius + headRadius - 2) ** 2) {
         hitSelf = true
         break
       }
