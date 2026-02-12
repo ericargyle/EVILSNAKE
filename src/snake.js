@@ -72,7 +72,7 @@ export function mountEvilSnake(app) {
   const shell = el('div', { class: 'shell' })
   const topbar = el('div', { class: 'topbar' }, [
     el('div', { class: 'brand' }, [
-      el('div', { class: 'title' }, 'EVILSNAKE'),
+      el('div', { class: 'title' }, 'EVILSNAKE v2'),
       el('div', { class: 'sub' }, 'Designed by: TR Tech Club'),
     ]),
     el('div', { class: 'hud' }, [
@@ -249,6 +249,21 @@ export function mountEvilSnake(app) {
     }
   }
 
+  function rebuildSnakeAt(x, y) {
+    // Clear existing body points (so we don't draw a line across the screen)
+    // and rebuild a clean body behind the head.
+    const maxPoints = Math.max(10, Math.floor(snake.targetLength * 2))
+    const pts = [{ x, y }]
+    for (let i = 1; i < maxPoints; i++) {
+      pts.push({
+        x: wrap(x - Math.cos(snake.heading) * i * segmentSpacing, W()),
+        y: wrap(y - Math.sin(snake.heading) * i * segmentSpacing, H()),
+      })
+    }
+    snake.points = pts
+    acc = 0
+  }
+
   function update(dt, now) {
     if (!state.running || state.paused || !snake || snake.dead) return
 
@@ -264,15 +279,36 @@ export function mountEvilSnake(app) {
     const vx = Math.cos(snake.heading) * speed
     const vy = Math.sin(snake.heading) * speed
 
-    const nx = wrap(head.x + vx * dt, W())
-    const ny = wrap(head.y + vy * dt, H())
+    const rawx = head.x + vx * dt
+    const rawy = head.y + vy * dt
+    const nx = wrap(rawx, W())
+    const ny = wrap(rawy, H())
 
-    // insert new head point when moved enough
-    const last = snake.points[0]
-    const dd = Math.hypot(nx - last.x, ny - last.y)
+    const wrapped = (nx !== rawx) || (ny !== rawy)
 
-    // Because wrap can jump, we always push a new head point.
-    snake.points.unshift({ x: nx, y: ny })
+    if (wrapped) {
+      // When wrapping, clear all existing drawn circles and rebuild body.
+      rebuildSnakeAt(nx, ny)
+    } else {
+      // normal motion: add a new head point
+      const last = snake.points[0]
+      const dd = Math.hypot(nx - last.x, ny - last.y)
+
+      snake.points.unshift({ x: nx, y: ny })
+
+      // keep the path reasonably sampled
+      acc += dd
+      if (acc < segmentSpacing) {
+        // still keep it (helps smooth), but we can coalesce slightly by trimming a bit later
+      } else {
+        acc = 0
+      }
+
+      // maintain length by trimming tail based on targetLength
+      // Use points count as a proxy for length.
+      const maxPoints = Math.max(10, Math.floor(snake.targetLength * 2))
+      while (snake.points.length > maxPoints) snake.points.pop()
+    }
 
     // keep the path reasonably sampled
     acc += dd
